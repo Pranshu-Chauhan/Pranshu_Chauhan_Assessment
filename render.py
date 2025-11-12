@@ -2,18 +2,23 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
-BRICK = (200, 100, 100)
+BRICK = (200, 100, 100)  # (X, Y, Z) mm
 COLORS = {"X": "red", "Y": "green", "Z": "blue"}
 CSV_PATH = "placement.csv"
 HIDE_COLUMN = "hide"
 TOP_OUT = "top_view.png"
 SIDE_OUT = "side_view.png"
 
+# wall thickness (must match solve.py)
+T = 2
+VOX = 100  # mm per voxel
+
 def render_views():
     df = pd.read_csv(CSV_PATH)
     if HIDE_COLUMN not in df.columns:
         df[HIDE_COLUMN] = 1
 
+    # Only visible bricks
     df = df[df[HIDE_COLUMN] != 0]
     if df.empty:
         print("⚠️ No visible bricks to render.")
@@ -23,7 +28,7 @@ def render_views():
     y_max = df["y_mm"].max() + BRICK[1]
     z_max = df["z_mm"].max() + BRICK[2]
 
-    # ---- Top View (X–Y)
+    # ---- 🧱 Top View (X–Y)
     fig, ax = plt.subplots(figsize=(8, 8))
     ax.set_aspect('equal')
     ax.set_title("Top View (X–Y)")
@@ -48,14 +53,17 @@ def render_views():
     plt.savefig(TOP_OUT, dpi=300)
     plt.close()
 
-    # ---- Side View (X–Z)
+    # ---- 🧱 Side View (X–Z)
+    # ✅ Only front wall bricks: y_mm < wall thickness * voxel size
+    front_wall_df = df[df["y_mm"] < T * VOX]
+
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.set_aspect('equal')
-    ax.set_title("Side View (X–Z)")
+    ax.set_title("Side View (X–Z) — Front Wall with Door Opening")
     ax.set_xlabel("X [mm]")
     ax.set_ylabel("Z [mm]")
 
-    for _, r in df.iterrows():
+    for _, r in front_wall_df.iterrows():
         x, z, ori = r["x_mm"], r["z_mm"], r["orientation"]
         color = COLORS.get(ori, "gray")
         if ori == "X": w, h = BRICK[0], BRICK[2]
